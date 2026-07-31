@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: sentinelwatch-backend
+
+  datasource:
+    url: ${SENTINELWATCH_DB_URL:jdbc:postgresql://localhost:5432/sentinelwatch}
+    username: ${SENTINELWATCH_DB_USERNAME:sentinelwatch}
+    password: ${SENTINELWATCH_DB_PASSWORD:sentinelwatch}
+    hikari:
+      maximum-pool-size: ${SENTINELWATCH_DB_POOL_SIZE:10}
+      minimum-idle: ${SENTINELWATCH_DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${SENTINELWATCH_DB_CONN_TIMEOUT:30000}
+      # Fail fast when PostgreSQL is unreachable at startup instead of
+      # retrying forever (k8s/Compose then restart with a correct dependency).
+      initialization-fail-timeout: ${SENTINELWATCH_DB_INIT_FAIL_TIMEOUT:1000}
+
+  lifecycle:
+    # Drain in-flight requests for up to 30s before shutting down (SIGTERM).
+    timeout-per-shutdown-phase: ${SENTINELWATCH_SHUTDOWN_TIMEOUT:30s}
+
+  jpa:
+    # schema.sql is the single source of truth for the relational schema
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SENTINELWATCH_PORT:8080}
+  # Graceful shutdown: stop accepting new connections, drain in-flight
+  # requests up to spring.lifecycle.timeout-per-shutdown-phase, then exit 0.
+  shutdown: ${SENTINELWATCH_SHUTDOWN:graceful}
+  # Honor X-Forwarded-For/X-Forwarded-Proto from a trusted reverse proxy
+  # (Cloud Run, nginx) so request.getRemoteAddr() returns the real client IP.
+  forward-headers-strategy: ${SENTINELWATCH_FORWARD_HEADERS:native}
+
+# SentinelWatch platform configuration — overridable via environment
+sentinelwatch:
+  security:
+    # DEV-ONLY default. In production always set SENTINELWATCH_JWT_SECRET
+    # to a random value of at least 32 bytes (e.g. openssl rand -base64 48).
+    jwt-secret: ${SENTINELWATCH_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef0123456789abcdef}
+    access-token-ttl: ${SENTINELWATCH_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${SENTINELWATCH_REFRESH_TOKEN_TTL:7d}
+    issuer: ${SENTINELWATCH_JWT_ISSUER:sentinelwatch}
+    seed-admin-username: ${SENTINELWATCH_ADMIN_USERNAME:admin}
+    # DEV-ONLY default. Override in production via SENTINELWATCH_ADMIN_PASSWORD.
+    seed-admin-password: ${SENTINELWATCH_ADMIN_PASSWORD:ChangeMe123!}
+
+  ingest:
+    # Rows per transaction during bulk WAF log ingestion (committed per batch).
+    batch-size: ${SENTINELWATCH_INGEST_BATCH_SIZE:5000}
+
+# Logging is configured in logback-spring.xml (console + rolling file).
+# Overrides: LOG_DIR, LOG_LEVEL.

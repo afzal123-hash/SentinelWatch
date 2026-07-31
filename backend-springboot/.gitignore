@@ -1,0 +1,17 @@
+# Maven build output
+target/
+
+# Local runtime logs
+logs/
+*.log
+
+# Local environment overrides
+.env
+.env.local
+.env.*.local
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
