@@ -98,7 +98,7 @@ auto-initializes from `schema.sql` on startup. Verify:
 curl http://localhost:8080/api/health   # {"status":"UP",...}
 ```
 
-Build a runnable jar (also runs the 19 JUnit tests):
+Build a runnable jar (also runs the 31 JUnit tests):
 
 ```bash
 cd backend-springboot

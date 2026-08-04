@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21-orange)](https://www.oracle.com/java/technologies/downloads/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2-brightgreen)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen)](https://spring.io/projects/spring-boot)
 [![React](https://img.shields.io/badge/React-19-61dafb)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org/)
@@ -79,7 +79,7 @@ Express server (server.ts, :3000) ── Gemini API (optional AI triage)
 |---|---|
 | Frontend | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, Recharts, lucide-react |
 | Frontend server | Node.js 20+, Express 4 (SPA + Gemini proxy) |
-| Backend | Java 21, Spring Boot 3.2, Spring Security 6, Spring Data JPA/JDBC |
+| Backend | Java 21, Spring Boot 3.5, Spring Security 6, Spring Data JPA/JDBC |
 | Database | PostgreSQL 16 (`schema.sql` as source of truth, Flyway migrations) |
 | Auth | JWT (HS256, 15 min access / 7 day refresh), BCrypt password hashing |
 | Delivery | Docker / docker-compose, GitHub Actions CI + GHCR image publish |

@@ -53,7 +53,7 @@ src/                      React 19 + TypeScript SPA
   utils/parser.ts         WAF log format parsers
   services/api.ts         client data layer + localStorage persistence
   components/             UI tabs and widgets
-backend-springboot/       Java 21 / Spring Boot 3.2 REST API
+backend-springboot/       Java 21 / Spring Boot 3.5 REST API
   src/main/java/...       controllers, services, security, repositories
   src/main/resources/     application.yml, schema.sql
   src/test/java/...       JUnit 5 tests
@@ -87,9 +87,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 
 ### Frontend
 
-- TypeScript checked with `tsc --noEmit`; run `npm run lint` before
-  committing (strict-mode flags are not currently enabled in `tsconfig.json`).
-  Prefer existing patterns: function components, lucide-react icons,
+- TypeScript strict mode enabled; run `npm run lint` (`tsc --noEmit`) before
+  committing. Prefer existing patterns: function components, lucide-react icons,
   Tailwind utility classes, the `api` service for data access.
 - Keep the classification engine pure and deterministic (no wall-clock or
   random input to rule matching).
@@ -108,7 +107,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 
 | Layer | Command | Notes |
 |---|---|---|
-| Backend unit tests | `cd backend-springboot && ./mvnw test` | 19 tests; JaCoCo coverage report generated per run |
+| Backend unit tests | `cd backend-springboot && ./mvnw test` | 31 tests (19 unit + 12 integration); JaCoCo coverage report generated per run |
 | Frontend typecheck | `npm run lint` | `tsc --noEmit` |
 | Frontend engine harness | `npm run test:engine` | 55 checks against the bundled classification engine |
 | Frontend E2E suite | `npm run test:e2e` | 42 checks; Edge (Playwright) against `http://localhost:3000` |

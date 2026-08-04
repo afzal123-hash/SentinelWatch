@@ -4,7 +4,7 @@ import { classifyRequest } from './classifier';
 /**
  * Parses raw text content into an array of LogEvents.
  */
-export function parseWafLogFile(fileContent: string, fileName: string = ''): LogEvent[] {
+export function parseWafLogFile(fileContent: string, _fileName: string = ''): LogEvent[] {
   const events: LogEvent[] = [];
   const lines = fileContent.split('\n');
 

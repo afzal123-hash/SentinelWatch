@@ -34,7 +34,7 @@ app.use((req, res, next) => {
 });
 
 // Baseline security headers (no helmet dependency; the surface is tiny)
-app.use((req, res, next) => {
+app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -65,7 +65,7 @@ function getGeminiClient(): GoogleGenAI | null {
 // ==========================================
 
 // Health Check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     app: 'SentinelWatch WAF Intelligence',
@@ -124,10 +124,36 @@ app.get('/api/ip-enrich/:ip', async (req, res) => {
 });
 
 // AI SOC Triage Analysis Endpoint using Gemini API.
-// NOTE: deliberately unauthenticated and unthrottled — it is a demo-only
-// proxy. For a public deployment, require an auth token and add a rate
-// limiter before this route.
-app.post('/api/gemini/analyze', async (req, res) => {
+// NOTE: still unauthenticated (demo-only proxy), but rate-limited to a
+// generous per-IP budget so a misbehaving client cannot run up the Gemini bill.
+// For a public deployment, also require an auth token.
+const RATE_LIMIT_MAX = 20;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const rateHits = new Map<string, number[]>();
+
+function rateLimit(_req: express.Request, res: express.Response, next: express.NextFunction) {
+  const now = Date.now();
+  const key = _req.ip || 'unknown';
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recent = (rateHits.get(key) || []).filter((t) => t > windowStart);
+
+  if (recent.length >= RATE_LIMIT_MAX) {
+    res.status(429).json({ error: 'Too many AI analysis requests. Try again shortly.' });
+    return;
+  }
+
+  recent.push(now);
+  if (recent.length === 1) {
+    // Opportunistic prune so the map does not grow without bound.
+    for (const [k, v] of rateHits) {
+      if (v.every((t) => t <= windowStart)) rateHits.delete(k);
+    }
+  }
+  rateHits.set(key, recent);
+  next();
+}
+
+app.post('/api/gemini/analyze', rateLimit, async (req, res) => {
   const { logEvent } = req.body;
   if (!logEvent || typeof logEvent !== 'object') {
     return res.status(400).json({ error: 'Missing logEvent in request body' });

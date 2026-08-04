@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.2</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
@@ -20,7 +20,6 @@
     <properties>
         <java.version>21</java.version>
         <jjwt.version>0.12.3</jjwt.version>
-        <!-- 1.18.34+ adds JDK 22 javac support (Spring Boot 3.2.x ships 1.18.30) -->
         <lombok.version>1.18.34</lombok.version>
     </properties>
 

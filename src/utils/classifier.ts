@@ -825,7 +825,7 @@ function specificityOf(ruleId: string): number {
  *   and recommended mitigation.
  */
 export function classifyRequest(
-  method: string,
+  _method: string,
   uri: string,
   queryString: string,
   headers: Record<string, string>,

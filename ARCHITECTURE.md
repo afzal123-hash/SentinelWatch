@@ -84,7 +84,7 @@ processed the payload.
 | `src/utils/parser.ts` | WAF log format parsers |
 | `src/services/api.ts` | Client-side data layer + `localStorage` persistence |
 | `server.ts` | Express server: SPA serving + Gemini proxy + `/api/health` |
-| `backend-springboot/` | Java 21 / Spring Boot 3.2 REST API |
+| `backend-springboot/` | Java 21 / Spring Boot 3.5 REST API |
 | `backend-springboot/db/migration/` | Manual Flyway-style SQL delta for pre-existing DBs |
 | `docker-compose.yml` | `postgres` + `backend` + `frontend` stack |
 | `deploy/nginx.conf.example` | Reverse proxy / TLS reference |
