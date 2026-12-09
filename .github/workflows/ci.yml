@@ -12,20 +12,9 @@ jobs:
     defaults:
       run:
         working-directory: backend-springboot
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: sentinelwatch
-          POSTGRES_USER: sentinelwatch
-          POSTGRES_PASSWORD: sentinelwatch
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U sentinelwatch -d sentinelwatch"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    # No `services:` block: ApiIntegrationTest provisions its own PostgreSQL via
+    # Testcontainers (@ServiceConnection), so no database credentials are needed
+    # in CI and the suite cannot drift from a separately configured server.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,10 +28,6 @@ jobs:
 
       - name: Build and test (via Maven wrapper)
         run: sh ./mvnw -B -ntp -DskipTests=false test
-        env:
-          SENTINELWATCH_DB_URL: jdbc:postgresql://localhost:5432/sentinelwatch
-          SENTINELWATCH_DB_USERNAME: sentinelwatch
-          SENTINELWATCH_DB_PASSWORD: sentinelwatch
 
       - name: Package
         run: sh ./mvnw -B -ntp -DskipTests package

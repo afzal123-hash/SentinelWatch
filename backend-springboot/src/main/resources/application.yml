@@ -64,5 +64,13 @@ sentinelwatch:
     # Rows per transaction during bulk WAF log ingestion (committed per batch).
     batch-size: ${SENTINELWATCH_INGEST_BATCH_SIZE:5000}
 
+  rate-limit:
+    # Sliding-window rate limit per client IP, enforced by RateLimitFilter.
+    window-ms: 60000
+    max-requests: 100
+    # When true, the first X-Forwarded-For IP is used; set true only when
+    # deployed behind a trusted reverse proxy (e.g. nginx, Cloud Run).
+    trusted-proxy: false
+
 # Logging is configured in logback-spring.xml (console + rolling file).
 # Overrides: LOG_DIR, LOG_LEVEL.

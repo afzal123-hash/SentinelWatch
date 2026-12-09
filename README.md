@@ -27,8 +27,8 @@ ships as two complementary engines:
   ingestion for production-scale data.
 
 The client features a live **Attack Replay Sandbox** (evaluate payloads
-against the detection engine with simulated WAF verdicts) and an optional
-**AI SOC triage** assistant powered by the Gemini API.
+against the detection engine with simulated WAF verdicts) that queries
+the backend `/api/v1/replay` endpoint for verdicts and matched rule IDs.
 
 ---
 
@@ -52,8 +52,8 @@ against the detection engine with simulated WAF verdicts) and an optional
   simulated 403/200 responses with matched rule IDs.
 - **Alert Rules & Triage** — threshold-based custom alert rules with
   triggered-alert workflow (new / investigating / resolved / false positive).
-- **AI SOC triage** — per-event Gemini analysis with a local fallback when no
-  API key is configured.
+- **Threat summary** — per-event deterministic rule-based analysis (no external
+  AI required); a local fallback is always available.
 - **Production-grade backend** — JWT access/refresh tokens, BCrypt (cost 12),
   RBAC (`ADMIN` / `ANALYST` / `AUDITOR`), idempotent batch ingestion,
   graceful shutdown, health checks, and Docker/CI/CD.
@@ -67,7 +67,7 @@ Browser (React SPA, TypeScript)
    │  classification engine (43 rules, MITRE mapping)
    │  localStorage persistence
    ▼
-Express server (server.ts, :3000) ── Gemini API (optional AI triage)
+Express server — SPA serving only (nginx serves built frontend)
    │
    └─── (optional) ──► Spring Boot REST API (:8080)
                           │  JWT auth + RBAC
@@ -78,7 +78,7 @@ Express server (server.ts, :3000) ── Gemini API (optional AI triage)
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, Recharts, lucide-react |
-| Frontend server | Node.js 20+, Express 4 (SPA + Gemini proxy) |
+| Frontend server | Vite + React 19 (SPA, built output served by nginx) |
 | Backend | Java 21, Spring Boot 3.5, Spring Security 6, Spring Data JPA/JDBC |
 | Database | PostgreSQL 16 (`schema.sql` as source of truth, Flyway migrations) |
 | Auth | JWT (HS256, 15 min access / 7 day refresh), BCrypt password hashing |

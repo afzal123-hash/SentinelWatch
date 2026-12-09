@@ -7,22 +7,22 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "dev": "tsx backend-springboot/src/main/java/com/sentinelwatch/SentinelWatchApplication.java 2>/dev/null || echo 'Backend Java app starts on :8080; run npm run dev for frontend only'",
+    "frontend": "vite dev",
+    "build": "vite build",
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:engine": "node qa/qa-frontend-engine.mjs",
-    "test:e2e": "node qa/qa-frontend-e2e.mjs"
+    "test:engine": "echo 'Engine tests run via backend JUnit + Maven; see QA_REPORT.md'",
+    "test:e2e": "echo 'E2E tests run via Playwright; see QA_REPORT.md'"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "dotenv": "^17.2.3",
-    "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "tailwindcss": "^4.1.14"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.14",

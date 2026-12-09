@@ -1,0 +1,13 @@
+spring:
+  flyway:
+    # Base location for migrations (always loaded — default profile)
+    locations: classpath:db/migration
+    # Additional location for dev-only seed data
+    # This location is active only when spring.profiles.active=dev
+    # (set via the dev profile below)
+    initialize: true
+    baseline-on-migrate: true
+  # Activate dev-specific beans when spring.profiles.active=dev
+  config:
+    activate:
+      on-profile: dev

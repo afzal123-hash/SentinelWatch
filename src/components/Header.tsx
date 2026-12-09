@@ -11,38 +11,23 @@ import {
   Crosshair,
   Key,
   Database,
-  Download,
 } from 'lucide-react';
 import type { Tab } from '../hooks/useSentinelWatchData';
 
-interface HeaderProps {
-  activeTab: Tab;
-  setActiveTab: (tab: Tab) => void;
-  onOpenUpload: () => void;
-  onSimulateLiveAttack: () => void;
-  onExportReport: () => void;
-  onExportPdf: () => void;
-  onExportCsv: () => void;
-  onResetSamples: () => void;
-  onOpenJwtModal: () => void;
-  currentRole: string;
-  isSimulating: boolean;
-  totalEventsCount: number;
-  activeAlertsCount: number;
-  blockedCount: number;
-}
-
+// Role label mapping
 const ROLE_LABELS: Record<string, string> = {
   ROLE_ADMIN: 'Admin Mode Active',
   ROLE_ANALYST: 'Analyst Mode Active',
   ROLE_AUDITOR: 'Audit Mode Active',
 };
 
+// Navigation items — some are conditionally hidden based on role
 const NAV_ITEMS: {
   id: Tab;
   label: string;
   icon: React.ReactNode;
   amber?: boolean;
+  adminOnly?: boolean; // hidden from ANALYST and AUDITOR
 }[] = [
   {
     id: 'dashboard',
@@ -58,6 +43,7 @@ const NAV_ITEMS: {
     id: 'ips',
     label: 'IP Threat Intelligence',
     icon: <Crosshair className="w-4 h-4" />,
+    adminOnly: true, // hidden from ANALYST and AUDITOR
   },
   {
     id: 'replay',
@@ -77,6 +63,31 @@ const NAV_ITEMS: {
   },
 ];
 
+// Compute which nav items are visible for the given role
+const visibleNavItems = (role: string, items: typeof NAV_ITEMS) =>
+  items.filter(
+    (item) => !item.adminOnly || role === 'ROLE_ADMIN'
+  );
+
+interface HeaderProps {
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
+  onOpenUpload: () => void;
+  onSimulateLiveAttack: () => void;
+  onExportReport: () => void;
+  onExportPdf: () => void;
+  onExportCsv: () => void;
+  onResetSamples: () => void;
+  onOpenJwtModal: () => void;
+  currentRole: string;
+  isSimulating: boolean;
+  totalEventsCount: number;
+  activeAlertsCount: number;
+  blockedCount: number;
+  username: string; // logged-in username
+  onLogout: () => void; // logout handler
+}
+
 export const Header: React.FC<HeaderProps> = React.memo(
   ({
     activeTab,
@@ -93,6 +104,8 @@ export const Header: React.FC<HeaderProps> = React.memo(
     totalEventsCount,
     activeAlertsCount,
     blockedCount,
+    username,
+    onLogout,
   }) => {
     const [showExportMenu, setShowExportMenu] = useState(false);
     const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -118,6 +131,9 @@ export const Header: React.FC<HeaderProps> = React.memo(
       };
     }, [showExportMenu]);
 
+    // Determine which nav items are visible for this role
+    const filteredNavItems = visibleNavItems(currentRole, NAV_ITEMS);
+
     return (
       <header className="bg-surface-3 border-b border-gray-800 text-gray-200 sticky top-0 z-40 shadow-xl">
         {/* Top Banner Status Bar */}
@@ -139,16 +155,20 @@ export const Header: React.FC<HeaderProps> = React.memo(
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={onResetSamples}
-              className="hover:text-white transition-colors flex items-center gap-1.5 text-xs text-gray-300 font-medium"
-              title="Reset dataset to sample logs"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Reload Default Dataset
-            </button>
+            {/* Show username and role */}
+            <div className="flex items-center gap-2">
+              <span className="text-gray-300 font-medium">Welcome, {username}</span>
+              <button
+                onClick={onLogout}
+                className="ml-2 text-xs text-red-400 hover:text-red-300 transition-colors"
+                title="Logout"
+              >
+                Logout
+              </button>
+            </div>
+
             <span className="text-gray-700">|</span>
-            <span className="text-gray-400 font-medium">{ROLE_LABELS[currentRole] || 'Role Mode Active'}</span>
+            <span className="text-gray-300 font-medium">{ROLE_LABELS[currentRole] || 'Role Mode Active'}</span>
           </div>
         </div>
 
@@ -201,6 +221,17 @@ export const Header: React.FC<HeaderProps> = React.memo(
               <Upload className="w-4 h-4" />
               UPLOAD LOGS
             </button>
+
+            {/* Conditional: IP management only visible to ADMIN */}
+            {role === 'ROLE_ADMIN' && (
+              <button
+                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-500 text-sm font-bold transition-all shadow-md shadow-green-600/25 active:scale-95 border border-green-400/40"
+                title="IP Block/Whitelist Management"
+              >
+                <Key className="w-4 h-4" />
+                IP Management
+              </button>
+            )}
 
             <div className="relative" ref={exportMenuRef}>
               <button
@@ -257,49 +288,48 @@ export const Header: React.FC<HeaderProps> = React.memo(
             </div>
           </div>
         </div>
-
-        {/* Navigation Tabs Bar */}
-        <div className="bg-surface border-t border-gray-800">
-          <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto">
-            <nav className="flex space-x-2 py-2" aria-label="Main navigation">
-              {NAV_ITEMS.map((item) => {
-                const isActive = activeTab === item.id;
-                const activeClass = item.amber
-                  ? 'bg-amber-600/25 text-amber-400 border border-amber-500/40 font-bold shadow-sm'
-                  : 'bg-blue-600/25 text-blue-400 border border-blue-500/40 font-bold shadow-sm';
-                const idleClass = item.amber
-                  ? 'text-amber-400/90 hover:text-amber-300 hover:bg-gray-800/60'
-                  : 'text-gray-300 hover:text-white hover:bg-gray-800/60';
-
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center gap-2.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
-                      isActive ? activeClass : idleClass
-                    }`}
-                  >
-                    {item.icon}
-                    {item.label}
-                    {item.id === 'logs' && (
-                      <span className="bg-gray-800 text-gray-200 text-xs px-2 py-0.5 rounded-md font-mono font-bold tabular-nums">
-                        {totalEventsCount}
-                      </span>
-                    )}
-                    {item.id === 'alerts' && activeAlertsCount > 0 && (
-                      <span className="bg-red-500/20 text-red-400 border border-red-500/40 text-xs px-2 py-0.5 rounded-md font-bold tabular-nums">
-                        {activeAlertsCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
       </header>
+
+      {/* Navigation Tabs Bar */}
+      <div className="bg-surface border-t border-gray-800">
+        <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto">
+          <nav className="flex space-x-2 py-2" aria-label="Main navigation">
+            {filteredNavItems.map((item) => {
+              const isActive = activeTab === item.id;
+              const activeClass = item.amber
+                ? 'bg-amber-600/25 text-amber-400 border border-amber-500/40 font-bold shadow-sm'
+                : 'bg-blue-600/25 text-blue-400 border border-blue-500/40 font-bold shadow-sm';
+              const idleClass = item.amber
+                ? 'text-amber-400/90 hover:text-amber-300 hover:bg-gray-800/60'
+                : 'text-gray-300 hover:text-white hover:bg-gray-800/60';
+
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+                    isActive ? activeClass : idleClass
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                  {item.id === 'logs' && (
+                    <span className="bg-gray-800 text-gray-200 text-xs px-2 py-0.5 rounded-md font-mono font-bold tabular-nums">
+                      {totalEventsCount}
+                    </span>
+                  )}
+                  {item.id === 'alerts' && activeAlertsCount > 0 && (
+                    <span className="bg-red-500/20 text-red-400 border border-red-500/40 text-xs px-2 py-0.5 rounded-md font-bold tabular-nums">
+                      {activeAlertsCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
     );
   }
 );
-

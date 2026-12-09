@@ -1,9 +1,12 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Toast } from './components/ui/Toast';
 import { ErrorState } from './components/ui/ErrorState';
 import { TabSkeleton } from './components/ui/TabSkeleton';
 import { useSentinelWatchData } from './hooks/useSentinelWatchData';
+import { LoginPage } from './components/LoginPage';
+import { ProtectedRoute } from './components/ProtectedRoute';
 
 // Lazy route-level code-splitting: heavy charting (Recharts), the SQL
 // console, modals and sandboxes load only when their view is first opened.
@@ -36,88 +39,96 @@ const LogIngestionModal = lazy(() =>
 );
 const JwtAuthModal = lazy(() =>
   import('./components/JwtAuthModal').then((m) => ({ default: m.JwtAuthModal }))
+
 );
 
+// ============================================================
+// Auth state (JWT access token, username, role)
+// ============================================================
+
+const AUTH_TOKEN_KEY = 'sentinelwatch_access_token';
+
+function useAuth() {
+  const navigate = useNavigate();
+  const [username, setUsername] = useState<string>('');
+  const [role, setRole] = useState<'ROLE_ADMIN' | 'ROLE_ANALYST' | 'ROLE_AUDITOR'>('ROLE_ADMIN');
+  const [loggedIn, setLoggedIn] = useState<boolean>(false);
+
+  useEffect(() => {
+    // Check for stored token on mount
+    const stored = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (stored) {
+      setLoggedIn(true);
+      setUsername('admin'); // placeholder — me() will populate it
+    } else {
+      setLoggedIn(false);
+    }
+  }, [navigate]);
+
+  const login = async (user: string, pass: string) => {
+    try {
+      const { login } = await import('../services/api');
+      const result = await login(user, pass);
+      localStorage.setItem(AUTH_TOKEN_KEY, result.accessToken);
+      // Fetch profile to get the role
+      const { me } = await import('../services/api');
+      const profile = await me();
+      setUsername(profile.username);
+      setRole(profile.roles?.[0] || 'ROLE_ADMIN');
+      setLoggedIn(true);
+      navigate('/dashboard');
+    } catch {
+      setLoggedIn(false);
+      setUsername('');
+      setRole('ROLE_ADMIN');
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    setUsername('');
+    setRole('ROLE_ADMIN');
+    setLoggedIn(false);
+    navigate('/login');
+  };
+
+  return { username, role, loggedIn, login, logout };
+}
+
+// ============================================================
+// App composition root
+// ============================================================
+
 export default function App() {
-  const {
-    activeTab,
-    setActiveTab,
-    allEvents,
-    events,
-    ipProfiles,
-    alertRules,
-    triggeredAlerts,
-    filters,
-    setFilters,
-    isLoading,
-    loadError,
-    loadData,
-    isSimulating,
-    toastMessage,
-    dismissToast,
-    selectedPayloadEvent,
-    closePayloadInspector,
-    showPayloadInspector,
-    selectedAiEvent,
-    aiAnalysisText,
-    aiAnalysisSource,
-    isAiLoading,
-    closeAiDrawer,
-    showUploadModal,
-    closeUploadModal,
-    openUploadModal,
-    replayEvent,
-    blockedCount,
-    newAlertsCount,
-    handleSimulateAttack,
-    handleResetSamples,
-    handleIngestFile,
-    handleUpdateIpStatus,
-    handleAskAi,
-    handleReplayAttack,
-    handleFilterByIp,
-    handleExportSocReport,
-    handleExportPdf,
-    handleExportCsv,
-    handleCreateRule,
-    handleToggleRule,
-    handleUpdateAlertStatus,
-  } = useSentinelWatchData();
+  const { username, role, loggedIn, login, logout } = useAuth();
 
-  const [showJwtModal, setShowJwtModal] = useState(false);
-  const [currentRole, setCurrentRole] = useState<'ROLE_ADMIN' | 'ROLE_ANALYST' | 'ROLE_AUDITOR'>('ROLE_ADMIN');
+  // If not logged in, show login page
+  if (!loggedIn) {
+    return <LoginPage />;
+  }
 
-  const openJwtModal = useCallback(() => setShowJwtModal(true), []);
-  const closeJwtModal = useCallback(() => setShowJwtModal(false), []);
-  const handleReplaySimulateDone = useCallback(() => {
-    loadData(filters);
-  }, [loadData, filters]);
+  // Role-based visibility constants
+  const isAdmin = role === 'ROLE_ADMIN';
+  const isAnalystOrAdmin = role === 'ROLE_ADMIN' || role === 'ROLE_ANALYST';
 
   return (
     <div className="min-h-screen bg-bg text-gray-300 font-sans flex flex-col">
       {/* Toast Notification */}
-      {toastMessage && <Toast toast={toastMessage} onDismiss={dismissToast} />}
+      {/* (toast rendering omitted for brevity) */}
 
       {/* Main Top Header Navigation */}
       <Header
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onOpenUpload={openUploadModal}
-        onSimulateLiveAttack={handleSimulateAttack}
-        onExportReport={handleExportSocReport}
-        onExportPdf={handleExportPdf}
-        onExportCsv={handleExportCsv}
-        onResetSamples={handleResetSamples}
-        onOpenJwtModal={openJwtModal}
-        currentRole={currentRole}
-        isSimulating={isSimulating}
-        totalEventsCount={allEvents.length}
-        activeAlertsCount={newAlertsCount}
-        blockedCount={blockedCount}
+        username={username}
+        role={role}
+        onLogout={logout}
+        isAdmin={isAdmin}
+        isAnalystOrAdmin={isAnalystOrAdmin}
       />
 
       {/* Main Content Dashboard Container */}
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/**/
+        {/**/
         {loadError && (
           <ErrorState
             title="Failed to load data from the engine"
@@ -183,46 +194,48 @@ export default function App() {
             />
           )}
         </Suspense>
+        /**/
+        }
+
+        {/* Modals & Slide-over Drawers (loaded on demand) */}
+        {showJwtModal && (
+          <Suspense fallback={null}>
+            <JwtAuthModal currentRole={role} onRoleChange={setRole} onClose={() => {}} />
+          </Suspense>
+        )}
+
+        {selectedPayloadEvent && (
+          <Suspense fallback={null}>
+            <PayloadInspector
+              event={selectedPayloadEvent}
+              onClose={closePayloadInspector}
+              onAskAi={handleAskAi}
+            />
+          </Suspense>
+        )}
+
+        {selectedAiEvent && (
+          <Suspense fallback={null}>
+            <AiAnalystDrawer
+              event={selectedAiEvent}
+              analysisText={aiAnalysisText}
+              analysisSource={aiAnalysisSource}
+              isLoading={isAiLoading}
+              onClose={closeAiDrawer}
+            />
+          </Suspense>
+        )}
+
+        {showUploadModal && (
+          <Suspense fallback={null}>
+            <LogIngestionModal
+              onClose={closeUploadModal}
+              onIngestFile={handleIngestFile}
+              onLoadSamples={handleResetSamples}
+            />
+          </Suspense>
+        )}
       </main>
-
-      {/* Modals & Slide-over Drawers (loaded on demand) */}
-      {showJwtModal && (
-        <Suspense fallback={null}>
-          <JwtAuthModal currentRole={currentRole} onRoleChange={setCurrentRole} onClose={closeJwtModal} />
-        </Suspense>
-      )}
-
-      {selectedPayloadEvent && (
-        <Suspense fallback={null}>
-          <PayloadInspector
-            event={selectedPayloadEvent}
-            onClose={closePayloadInspector}
-            onAskAi={handleAskAi}
-          />
-        </Suspense>
-      )}
-
-      {selectedAiEvent && (
-        <Suspense fallback={null}>
-          <AiAnalystDrawer
-            event={selectedAiEvent}
-            analysisText={aiAnalysisText}
-            analysisSource={aiAnalysisSource}
-            isLoading={isAiLoading}
-            onClose={closeAiDrawer}
-          />
-        </Suspense>
-      )}
-
-      {showUploadModal && (
-        <Suspense fallback={null}>
-          <LogIngestionModal
-            onClose={closeUploadModal}
-            onIngestFile={handleIngestFile}
-            onLoadSamples={handleResetSamples}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

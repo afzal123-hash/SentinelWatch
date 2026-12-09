@@ -74,8 +74,23 @@ public class LogIngestionService {
      */
     private record MatchCandidate(int viewIndex, String text) {}
 
-    private static final Pattern BASE64_BLOB_PATTERN = Pattern.compile("[A-Za-z0-9+/]{16,}={0,2}");
+    private static final Pattern BASE64_BLOB_PATTERN = Pattern.compile("[A-Za-z0-9+/]{16,4096}={0,2}");
     private static final Pattern PRINTABLE_ASCII_PATTERN = Pattern.compile("[\\x20-\\x7E\\s]{4,}");
+
+    /**
+     * Resource bounds for payload analysis.
+     *
+     * <p>Several rules contain nested quantifiers whose worst case is super-linear
+     * in the subject length, so an unbounded attacker-controlled payload could
+     * otherwise dominate batch-ingest CPU time. These bounds mirror the frontend
+     * engine ({@code src/utils/decoder.ts}) so both classify at constant cost per
+     * event: the same policy a production WAF applies via request-size limits,
+     * enforced here at the analysis boundary.
+     */
+    private static final int MAX_SCAN_LENGTH = 8192;
+    private static final int MAX_VIEW_BUDGET = 32768;
+    private static final int MAX_BLOB_LENGTH = 4096;
+    private static final int MAX_BLOB_COUNT = 32;
 
     private static final Map<String, Integer> SPECIFICITY = new LinkedHashMap<>();
     private static final List<RuleDef> RULES = buildRules();
@@ -127,14 +142,14 @@ public class LogIngestionService {
         // SQL Injection
         add(rules, "942100", "SQL Injection (Tautology / UNION)", "SQLi",
             "SQLi: Common Attack Pattern (OR 1=1 / UNION SELECT)",
-            "(union\\s+select|select\\s+.*?\\s+from|or\\s+['\"]?1['\"]?\\s*=\\s*['\"]?1|and\\s+['\"]?1['\"]?\\s*=\\s*['\"]?1|'\\s*or\\s*')",
+            "(union\\s+select|select\\s+[^\\n\\r]{0,512}?\\sfrom|or\\s+['\"]?1['\"]?\\s*=\\s*['\"]?1|and\\s+['\"]?1['\"]?\\s*=\\s*['\"]?1|'\\s*or\\s*')",
             "CRITICAL", "T1190",
             "Classic SQL injection tautology or UNION-based exfiltration pattern.",
             "Use parameterized queries/prepared statements and validate input strictly.",
             85, "url");
         add(rules, "942110", "SQL Injection (Quoted Tautology)", "SQLi",
             "SQLi: Quoted Boolean Bypass (OR/AND in string literal)",
-            "(['\"])?\\s*(or|and)\\s+['\"]?\\s*\\w+\\s*['\"]?\\s*=\\s*['\"]?\\s*\\w+\\s*['\"]?",
+            "(['\"])?\\s*(or|and)\\s[\\s\"']*\\w+[\\s\"']*=[\\s\"']*\\w+\\s*['\"]?",
             "HIGH", "T1190",
             "Boolean-based SQL injection inside a quoted string literal used to bypass filters.",
             "Never concatenate user input into SQL; use parameterized queries.",
@@ -460,8 +475,9 @@ public class LogIngestionService {
 
     private static List<String> base64Blobs(String text) {
         List<String> decoded = new ArrayList<>();
-        Matcher m = BASE64_BLOB_PATTERN.matcher(text);
-        while (m.find()) {
+        Matcher m = BASE64_BLOB_PATTERN.matcher(bound(text, MAX_SCAN_LENGTH));
+        while (m.find() && decoded.size() < MAX_BLOB_COUNT) {
+            if (m.group().length() > MAX_BLOB_LENGTH) continue;
             try {
                 String out = new String(Base64.getDecoder().decode(m.group()), StandardCharsets.UTF_8);
                 if (out.length() >= 4 && PRINTABLE_ASCII_PATTERN.matcher(out).find()
@@ -475,18 +491,38 @@ public class LogIngestionService {
         return decoded;
     }
 
+    private static String bound(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > maxLength ? value.substring(0, maxLength) : value;
+    }
+
+    /**
+     * Builds the decode views for a payload: the raw value, up to four recursive
+     * URL-decode layers, and any embedded base64 blob contents. Bounded by
+     * {@link #MAX_SCAN_LENGTH} and {@link #MAX_VIEW_BUDGET} so analysis cost does
+     * not grow with payload size.
+     */
     private static List<String> buildViews(String raw) {
         List<String> views = new ArrayList<>();
-        views.add(raw);
-        String current = raw;
+        String bounded = bound(raw, MAX_SCAN_LENGTH);
+        views.add(bounded);
+        String current = bounded;
+        long budget = bounded.length();
         for (int i = 0; i < 4; i++) {
             String next = urlDecode(current);
             if (next.equals(current)) break;
+            if (budget + next.length() > MAX_VIEW_BUDGET) break;
             views.add(next);
+            budget += next.length();
             current = next;
         }
         List<String> blobs = base64Blobs(raw);
-        if (!blobs.isEmpty()) views.add(String.join(" ", blobs));
+        if (!blobs.isEmpty()) {
+            String joined = String.join(" ", blobs);
+            views.add(joined.length() > MAX_VIEW_BUDGET ? joined.substring(0, MAX_VIEW_BUDGET) : joined);
+        }
         return views;
     }
 

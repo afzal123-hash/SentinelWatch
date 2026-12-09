@@ -7,16 +7,19 @@ import com.sentinelwatch.entity.RoleName;
 import com.sentinelwatch.entity.User;
 import com.sentinelwatch.repository.RoleRepository;
 import com.sentinelwatch.repository.UserRepository;
+import com.sentinelwatch.support.PostgresTestContainer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
 import java.util.Set;
@@ -28,13 +31,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-end controller tests over the real Spring context (real datasource,
+ * End-to-end controller tests over the real Spring context (real PostgreSQL,
  * security filter chain, schema). Each test runs inside a transaction that
  * rolls back, so nothing written here leaks into the shared database.
+ *
+ * <p>The datasource is supplied by {@link PostgresTestContainer}, so no locally
+ * installed PostgreSQL is required. Without a Docker daemon the class is
+ * skipped by {@code disabledWithoutDocker} instead of failing the build.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@Testcontainers(disabledWithoutDocker = true)
+@Import(PostgresTestContainer.class)
 class ApiIntegrationTest {
 
     @Autowired

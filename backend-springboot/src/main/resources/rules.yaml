@@ -1,0 +1,321 @@
+# SentinelWatch WAF Detection Rules — single source of truth
+# Loaded at startup by RuleLoader into an in-memory catalog.
+# The Java classifier (WafFilter) is the ONLY classifier; the frontend
+# replay sandbox calls /api/v1/replay which uses this same catalog.
+#
+# Each rule: id mirrors ModSecurity/CRS numbering where applicable;
+# the rest are SentinelWatch-internal IDs.
+# Confidence is a base per-rule value (0-100) that the engine adjusts
+# for decoding depth and corroboration.
+# --------------------------------------------------------------------------- SQLi
+- id: '942100'
+  name: 'SQLi: Tautology / Union Select'
+  pattern: '(?i)union\\s+select|select\\s+[^\\n\\r]{0,512}\\sfrom|or\\s+[\\'"]?1[\\'"]?\\s*=\\s*[\\'"]?1|and\\s+[\\'"]?1[\\'"]?\\s*=\\s*[\\'"]?1|\\'\\s*or\\s*'
+  severity: 'CRITICAL'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Quoted Tautology)
+- id: '942110'
+  name: 'SQLi: Quoted Boolean Bypass'
+  pattern: '(?i)(\\'|\")\\s*\\*(or|and)\\s*\\*(?![a-zA-Z])[\\s"']*\\w+\\s*=\\s*\\w+\\s*\\'?'
+  severity: 'HIGH'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Blind/Time-based)
+- id: '942120'
+  name: 'SQLi: Blind / Time-based Injection'
+  pattern: '(?i)sleep\\(\\d+\\)|benchmark\\(\\d+,|pg_sleep|waitfor\\s+delay'
+  severity: 'CRITICAL'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Stacked Queries)
+- id: '942130'
+  name: 'SQLi: Stacked Query Execution'
+  pattern: '(?i);\\s*(drop|delete|update|insert|alter|exec|truncate|create)\\b'
+  severity: 'CRITICAL'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Schema Probe)
+- id: '942150'
+  name: 'SQLi: Schema Probe / Admin Table Access'
+  pattern: '(?i)information_schema|sys\\.tables|pg_catalog|sys\\.objects|drop\\s+table|insert\\s+into'
+  severity: 'HIGH'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Error-based)
+- id: '942160'
+  name: 'SQLi: Error-based Signature Leakage'
+  pattern: '(?i)mysql_fetch_array|ORA-[0-9]{5}|PostgreSQL\\s+.*ERROR|SQLite.*syntax error|Microsoft.*OLE DB|unclosed quotation mark|you have an error in your sql'
+  severity: 'HIGH'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SQLi (Comment Sequence)
+- id: '942180'
+  name: 'SQLi: Comment Injection Sequence'
+  pattern: '(?i)--\\s*$|\\/\\*.*?\\*\\/|#\\s*$'
+  severity: 'MEDIUM'
+  owasp_category: 'SQLi'
+  mitre_technique: 'T1190'
+# --------------------------------------------------------------------------- XSS
+# ------------------------------------------------------------------ XSS (Script Tag/JS URI)
+- id: '941100'
+  name: 'XSS: Script Tag / JS URI Injection'
+  pattern: '(?i)<script[^>]*>|javascript:|data:text\/html'
+  severity: 'CRITICAL'
+  owasp_category: 'XSS'
+  mitre_technique: 'T1059.007'
+# ------------------------------------------------------------------ XSS (Event Handler)
+- id: '941120'
+  name: 'XSS: Inline Event Handler Injection'
+  pattern: '(?i)onerror\\s*=|onload\\s*=|onclick\\s*=|onmouseover\\s*=' + '<svg[^>]*onload|<iframe[^>]*src'
+  severity: 'HIGH'
+  owasp_category: 'XSS'
+  mitre_technique: 'T1059.007'
+# ------------------------------------------------------------------ XSS (DOM Manipulation / Cookie Theft)
+- id: '941150'
+  name: 'XSS: DOM Manipulation & Cookie Theft'
+  pattern: '(?i)document\\.cookie|eval\\(|alert\\(|prompt\\(|window\\.location'
+  severity: 'HIGH'
+  owasp_category: 'XSS'
+  mitre_technique: 'T1059.007'
+# ------------------------------------------------------------------ XSS (SVG/Body/Details/Video Event)
+- id: '941160'
+  name: 'XSS: SVG/Body/Details/Video Event Vector'
+  pattern: '(?i)<svg[^>]*onload|<body[^>]*onload|<details[^>]*ontoggle|<math[^>]*onclick|<video[^>]*onerror|<audio[^>]*onerror'
+  severity: 'HIGH'
+  owasp_category: 'XSS'
+  mitre_technique: 'T1189'
+# ------------------------------------------------------------------ XSS (Embedded/Plugin Vector)
+- id: '941170'
+  name: 'XSS: iframe srcdoc / object data / embed src'
+  pattern: '(?i)<iframe[^>]*srcdoc|<object[^>]*data\\s*=|data:text\/javascript|vbscript:'
+  severity: 'HIGH'
+  owasp_category: 'XSS'
+  mitre_technique: 'T1189'
+# --------------------------------------------------- Path Traversal / LFI / RFI / XXE
+# ------------------------------------------------------------------ Path Traversal
+- id: '930100'
+  name: 'Path Traversal: Directory Traversal Sequence'
+  pattern: '(?i)(\\.\\./|\\.\\.\\\\|%2e%2e%2f|%2e%2e\\/)'
+  severity: 'HIGH'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1083'
+# ------------------------------------------------------------------ LFI (Sensitive System File Access)
+- id: '930110'
+  name: 'LFI: Sensitive System File Access'
+  pattern: '(?i)\\/etc\\/passwd|c:\\\\windows\\\\win\\.ini|boot\\.ini|\\/etc\\/shadow'
+  severity: 'CRITICAL'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1005'
+# ------------------------------------------------------------------ RFI (PHP Stream Wrapper)
+- id: '930120'
+  name: 'RFI: Remote File Stream Wrapper'
+  pattern: '(?i)php:\\/\\/filter|php:\\/\\/input|file:\\/|expect:\\/|data:\\/|phar:\\/|zip:\\/|compress\\.zlib:\\/'
+  severity: 'CRITICAL'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ Path Traversal (Null Byte / Encoded Backslash)
+- id: '930130'
+  name: 'Path Traversal: Null Byte & Encoded Backslash'
+  pattern: '(?i)%00|\\.\\.\\\\|\\.\\.%5c|%252e%252e'
+  severity: 'HIGH'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1083'
+# ------------------------------------------------------------------ LFI (Proc & Secret File Disclosure)
+- id: '930140'
+  name: 'LFI: /proc & Credential File Access'
+  pattern: '(?i)\\/proc\\/self\\/|\\/var\\/lib\\/mysql|\\/home\\/[a-z0-9_-]+\\/\\.ssh|\\/root\\/\\.ssh|~\\/\\.ssh'
+  severity: 'CRITICAL'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1005'
+# ------------------------------------------------------------------ XXE (DOCTYPE / ENTITY Declaration)
+- id: '930200'
+  name: 'XXE: DOCTYPE / ENTITY Declaration Injection'
+  pattern: '(?i)<!DOCTYPE\\s+[a-zA-Z0-9_:]+|<!ENTITY\\s+[a-zA-Z0-9_:]+\\s+(SYSTEM|PUBLIC)|\\x3c!DOCTYPE'
+  severity: 'CRITICAL'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ XXE (External Entity Fetch)
+- id: '930210'
+  name: 'XXE: External Entity Reference'
+  pattern: '(?i)&[a-zA-Z0-9_:]+\\s*;\\s*(SYSTEM|PUBLIC)|<!ENTITY[^>]*(file|http|expect|ftp):\\/\\/'
+  severity: 'CRITICAL'
+  owasp_category: 'Path Traversal'
+  mitre_technique: 'T1190'
+# --------------------------------------------------- SSRF / Open Redirect
+# ------------------------------------------------------------------ SSRF (Cloud Metadata / IMDS)
+- id: '932100'
+  name: 'SSRF: Cloud Provider IMDS Metadata Endpoint'
+  pattern: '(?i)169\\.254\\.169\\.254|metadata\\.google\\.internal|latest\\/meta-data'
+  severity: 'CRITICAL'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SSRF (Loopback / Private Network Probe)
+- id: '932120'
+  name: 'SSRF: Internal Loopback / Private Network Probe'
+  pattern: '(?i)localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|10\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+'
+  severity: 'HIGH'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SSRF (Internal URL with Scheme)
+- id: '934100'
+  name: 'SSRF: http(s) URL Pointing to Internal/Private Target'
+  pattern: '(?i)https?://(127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0])\\.)|0\\.0\\.0\\.0|localhost|metadata\\.google|169\\.254'
+  severity: 'CRITICAL'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SSRF (Alternate URL Scheme)
+- id: '934110'
+  name: 'SSRF: Non-HTTP Scheme (gopher/dict/ftp)'
+  pattern: '(?i)gopher://|dict://|ftp://'
+  severity: 'HIGH'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SSRF (Obfuscated IP)
+- id: '934120'
+  name: 'SSRF: Obfuscated IP Addressing'
+  pattern: '(?i)2130706433|0x7f000001|017700000001|0x7f\\.[0-9a-f]+|0177\\.0\\.0\\.1|127\\.1\\b|127\\.0\\.0\\.2'
+  severity: 'HIGH'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ SSRF (Internal Hostname)
+- id: '934130'
+  name: 'SSRF: Internal Hostname Reference'
+  pattern: '(?i)\\b\\w+\\.(internal|local|lan|corp|intranet)\\b|\\.internal\\b|\\.corp\\b|\\.intranet\\b'
+  severity: 'HIGH'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ Open Redirect
+- id: '934140'
+  name: 'Open Redirect: External URL in Redirect Parameter'
+  pattern: '(?i)(?:url|redirect|return|next|target|dest(?:ination)?|continue|rurl|out|go|link|path|forward|uri)\\s*[:]\\s*(https?://|//|\\\\\\\/\\\\\\/)'
+  severity: 'MEDIUM'
+  owasp_category: 'SSRF'
+  mitre_technique: 'T1566.002'
+# --------------------------------------------------- Command Injection / RCE
+# ------------------------------------------------------------------ Command Injection (Shell Command Chain)
+- id: '932110'
+  name: 'Command Injection: Shell Command Execution Chain'
+  pattern: '(?i);\\s*(cat|ls|whoami|id|pwd|curl|wget|nc|bash|sh)|\\|\\s*(cat|whoami|id|bash)|\\$(whoami)|`whoami'
+  severity: 'CRITICAL'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1059.004'
+# ------------------------------------------------------------------ RCE (Reverse Shell / Interpreter)
+- id: '932130'
+  name: 'RCE: Reverse Shell / Remote Execution Primitive'
+  pattern: '(?i)\\/(bin\\/sh|bin\\/bash|powershell\\.exe|nc\\s+-e)'
+  severity: 'CRITICAL'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1059.004'
+# ------------------------------------------------------------------ Command Injection (Windows / Newline)
+- id: '932140'
+  name: 'RCE: Windows Command or Newline Injection'
+  pattern: '(?i)(?:\\r?\\n|%0a|;|&&|\\|\\||\\|)\\s*(cmd\\.exe|cmd\\s+\\/c|powershell|whoami|systeminfo|tasklist|net\\s+user|del\\s+|rmdir\\s+)'
+  severity: 'CRITICAL'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1059.003'
+# ------------------------------------------------------------------ Command Injection (Substitution)
+- id: '932150'
+  name: 'RCE: Command Substitution ($(...) / backticks)'
+  pattern: '(?i)\\$(?:id|whoami|ls|pwd|uname|ifconfig|hostname|wget|curl|bash)|\`(?:id|whoami|ls|cat|uname|pwd)\\`'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1059.004'
+# --------------------------------------------------- Scanner / Bot / Probing
+# ------------------------------------------------------------------ Scanner/Bot (Vulnerability Scanner User-Agent)
+- id: '913100'
+  name: 'Scanner/Bot: Known Security Scanner User-Agent'
+  pattern: '(?i)sqlmap|nikto|nmap|gobuster|dirbuster|wpscan|nuclei|acunetix|masscan|zgrab|dirsearch|ffuf|hydra|metasploit|nessus|burpsuite|owasp|zap|shodan|censys|fofa|gophish|jaeger|whatweb|fimap'
+  severity: 'HIGH'
+  owasp_category: 'Scanner / Bot'
+  mitre_technique: 'T1595.002'
+# ------------------------------------------------------------------ Scanner/Bot (Automated Client Fingerprint)
+- id: '913110'
+  name: 'Scanner/Bot: Headless/Automated Client User-Agent'
+  pattern: '(?i)python-requests|scrapy|Go-http-client|libwww-perl|Wget\/|Apache-HttpClient|Java\/[0-9]|okhttp|PhantomJS|HeadlessChrome|axios\/'
+  severity: 'LOW'
+  owasp_category: 'Scanner / Bot'
+  mitre_technique: 'T1595.001'
+  heuristic: true
+# ------------------------------------------------------------------ Scanner/Bot (Sensitive Path Probe)
+- id: '913130'
+  name: 'Scanner: Sensitive File/Path Probing'
+  pattern: '(?i)(^|\\/)(\\.env|\\.git|\\.aws|\\.ssh|\\.svn|\\.hg|\\.DS_Store|\\.htaccess|\\.bashrc|\\.bash_history|config\\.php|wp-config\\.php|adminer\\.php|phpmyadmin|web\\.config|backup\\.(zip|tar|gz|sql)|composer\\.(json|lock)|package-lock\\.json|\\.gitlab-ci\\.yml|\\.terraform|\\.kube)'
+  severity: 'MEDIUM'
+  owasp_category: 'Scanner / Bot'
+  mitre_technique: 'T1595.001'
+# --------------------------------------------------- CRLF / Header Injection
+# ------------------------------------------------------------------ CRLF (Response Splitting)
+- id: '933100'
+  name: 'CRLF: Response Splitting / Line Break Injection'
+  pattern: '(?i)%0d%0a|\\r\\n|\\r|\\n'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ CRLF (Header Injection)
+- id: '933110'
+  name: 'CRLF: HTTP Header Injection'
+  pattern: '(?i)\\r?\\n\\s*(set-cookie|location|content-type|refresh)\\s*:|%0d%0a\\s*(set-cookie|location|content-type|refresh)\\s*:'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# --------------------------------------------------- LDAP Injection
+# ------------------------------------------------------------------ LDAP (Filter Injection Primitive)
+- id: '935100'
+  name: 'LDAP: Filter Injection Primitive'
+  pattern: '(?i)\\*\\)\\s*(\\(|\\))|\\|\\s*\\(objectclass|\\|\\s*uid\\s*=\\s*\\*|member\\s*=\\s*\\*\\)'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ LDAP (Authentication Filter Bypass)
+- id: '935110'
+  name: 'LDAP: Authentication Filter Bypass'
+  pattern: '(?i)\\(\\s*(uid|cn|userPassword|objectclass)\\s*=\\s*\\*|&\\s*\\(\\s*(uid|cn)\\s*=\\s*)'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# --------------------------------------------------- File Upload Attacks
+# ------------------------------------------------------------------ File Upload (Executable Extension)
+- id: '933200'
+  name: 'File Upload: Executable / Double Extension Bypass'
+  pattern: '(?i)\\.[a-z0-9]{2,6}(\\.[a-z0-9]{1,6}){1,}\\s*$|\\.(php[0-9]?|phtml|asp|aspx|jsp|jspx|cgi|pl|py|sh|exe|jar|war|msi|dll)\\s*$|\\.(php|asp|jsp|cgi|pl|py|sh)\\.[a-z0-9]{1,6}'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ File Upload (Script Content)
+- id: '933201'
+  name: 'File Upload: Server-Script Content'
+  pattern: '(?i)<\\?php|\\b(?:\\?=|<\\?php\\s|<script[^>]*language\\s*=\\s*[\'"]?php)'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# --------------------------------------------------- Deserialization
+# ------------------------------------------------------------------ Deserialization (Java / ViewState)
+- id: '934200'
+  name: 'Deserialization: Java Serialized Stream / ASP.NET ViewState'
+  pattern: '(?i)rO0AB|AC\\s+ED\\s+00\\s+05|__VIEWSTATE|_VIEWSTATE'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# ------------------------------------------------------------------ Deserialization (Known Gadget)
+- id: '934210'
+  name: 'Deserialization: Exploit Gadget / Type Injection'
+  pattern: '(?i)ysoserial|commons-collections|commons-beanutils|gadget|py\\/object|pickle|json\\.net.*?type|\\$type\\s*[:=]\\s*[\'"]?system\\.'
+  severity: 'HIGH'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1190'
+# -------------------------------------------------------- Web Shells
+# ------------------------------------------------------------------ Web Shell (Named Backdoor)
+- id: '933210'
+  name: 'Web Shell: Known Backdoor Filename'
+  pattern: '(?i)c99\\.php|r57\\.php|b374k|wso\\.php|alfa\\.php|shell\\.php|cmd\\.php|webshell|backdoor\\.php|safemode\\.php|bobkat\\.php|jaws\\.php|minishop'
+  severity: 'CRITICAL'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1505.003'
+# ------------------------------------------------------------------ Web Shell (Code Execution Marker)
+- id: '933220'
+  name: 'Web Shell: PHP Code Execution Marker'
+  pattern: '(?i)eval\\s*\\(\\s*\\$_?(get|post|request|cookie)|assert\\s*\\(\\s*\\$_?(get|post|request)|system\\s*\\(\\s*\\$_?(get|post|request)|passthru\\s*\\(\\s*\\$_?(get|post|request)|base64_decode\\s*\\(\\s*\\$_?(get|post|request)|gzuncompress\\s*\\(\\s*\\$_?(get|post|request)|preg_replace\\s*\\([^)]*\\/[a-z]*e\\s*\\)/i'
+  severity: 'CRITICAL'
+  owasp_category: 'Command Injection'
+  mitre_technique: 'T1505.003'
